@@ -1,0 +1,257 @@
+Week4:
+------
+
+1. What is the significance of optional parameter in typescript?
+
+In TypeScript, optional parameters allow a function to be called with or without that argument, making the function more flexible and avoiding errors when a value 
+is not provided.
+
+Example: Optional Function Parameter(TS)
+-------------------------------------------
+
+function greet(name?: string) {
+  if (name) {
+    console.log(`Hello, ${name}!`);
+  } else {
+    console.log("Hello, Guest!");
+  }
+}
+
+greet("Ravi"); // Hello, Ravi!
+greet();            // Hello, Guest!
+
+
+The ? after a parameter makes it optional — no error even if you don’t pass that argument.
+Without ?, the argument is required and calling the function without it will throw an error//❌ Error – Argument required.
+
+------------------------------------------------------------------------
+2. If multiple tests depend on the same test data, how would you avoid data conflicts in parallel execution?
+When tests run in parallel, using shared test data can cause conflicts.
+
+ Generate unique test data
+
+Example:
+
+username = user + timestamp
+date=Date.now()
+ravi+14052026
+
+ Use API to create fresh data
+
+Before each test:
+
+Create user via API
+Run UI test
+Delete user
+
+Use Faker Data
+
+------------------------------------------------------------------------
+
+3.There are 2 functions in playwright to enter a value in pressSequentially textbox, one is type and another one is fill. When to use what?
+
+fill() method
+What it does
+
+fill() directly sets the value of the input field. It clears the existing value and inserts the new value instantly.
+
+Example
+await page.locator('#username').fill('ravindran');
+Characteristics
+
+Clears existing text automatically
+
+Inserts the value instantly
+
+What it does
+
+type() simulates real user typing by sending characters one by one, triggering keyboard events like keydown, keypress, and keyup.
+
+Example
+await page.locator('#search').type('Playwright');
+
+You can even simulate typing delay:
+
+await page.locator('#search').type('Playwright', { delay: 100 });
+Characteristics
+
+Types character by character
+
+Triggers keyboard events
+
+Slower than fill()
+
+
+4. Window Handling (Popups & Tabs)
+
+The Question:
+"You click a button that opens a third-party payment gateway in a new tab. How do you capture that tab, and why is using Promise.all essential here instead of just awaiting the click first?"
+The Problem: When you await a click, the code execution pauses until the click action is complete. During that micro-second, the browser might have already opened the new tab. If your waitForEvent('page') starts after that, it misses the "open" event entirely, and your test hangs forever.
+The Solution: Promise.all creates a "listening" state and an "action" state simultaneously.
+
+-----------------------------------------------------------------------------------------------------------------------
+5. Dialog Handling Timing
+
+Q:
+Will this code correctly handle dialogs?
+
+A:
+No — the listener must be registered before the click:
+
+page.on('dialog', async dialog => {
+  console.log(dialog.message());
+  await dialog.accept('My Input Text');
+});
+await page.getByRole('button', { name: 'Confirm' }).click();
+
+-----------------------------------------------------------------------------------------------------------------------
+
+6. Verify File Download and Check Size
+
+Q:
+A report is downloaded. How do you verify the download succeeded and confirm the file size?
+
+A:
+
+import fs from 'fs';
+
+const [download] = await Promise.all([
+  page.waitForEvent('download'),
+  page.click('#download-report-btn'),
+]);
+
+const filePath = './downloads/' + download.suggestedFilename();
+await download.saveAs(filePath);
+
+expect(fs.existsSync(filePath)).toBe(true);
+const stats = fs.statSync(filePath);
+expect(stats.size).toBeGreaterThan(0);
+
+This confirms the file exists and isn’t empty.
+
+------------------------------------------------------------------------
+
+7. Hidden File Upload Input
+
+Q:
+How do you upload a file if the <input type="file"> is hidden via CSS?
+
+A:
+Playwright can set files directly on hidden inputs:
+
+await page.locator('input[type="file"]').setInputFiles('tests/data/file.pdf');
+
+Or use a file chooser if triggered by a button:
+
+const chooser = await page.waitForEvent('filechooser');
+await page.getByRole('button', { name: 'Upload' }).click();
+await chooser.setFiles('tests/data/file.pdf');
+
+------------------------------------------------------------------------
+
+
+8. Retry Logic for Downloads
+
+Q:
+Sometimes downloads fail due to load — how do you implement retry logic without hiding real errors?
+
+A:
+Wrap download logic in a retry loop with limited tries and explicit logging:
+
+async function downloadWithRetry(page, maxRetry = 3) {
+
+  for (let attempt = 1; attempt <= maxRetry; attempt++) {
+    try {
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.click('#downloadbtn'),
+      ]);
+      await download.saveAs(`./downloads/${download.suggestedFilename()}`);
+      return true;
+    } catch (err) {
+      console.warn(`Attempt ${attempt} failed: ${err.message}`);
+      if (attempt === maxRetry) throw err;
+      await page.waitForTimeout(1000);
+    }
+  }
+}
+
+
+✅ Success Case
+
+return true;
+
+If download succeeds → exit function immediately
+No more retries needed
+
+❌ Error Handling + Logging
+
+catch (err) {
+  console.warn(`Attempt ${attempt} failed: ${err.message}`);
+Logs failure for each attempt
+Helps debugging flaky tests
+
+Example log:
+
+Attempt 1 failed: Timeout 30000ms exceeded
+🚫 Final Failure Condition
+
+if (attempt === maxRetry) throw err;
+
+If last attempt fails → throw error
+
+Test will fail properly (important for CI)
+
+------------------------------------------------------------------------
+
+9. Assert File Type Before Upload
+
+Q:
+How do you validate the file type before uploading?
+
+A:
+
+import path from 'path';
+
+const ext = path.extname(filePath);
+expect(ext).toBe('.pdf'); // or any expected type
+
+------------------------------------------------------------------------
+
+
+10. Assert File Size Before Upload
+
+Q:
+Before uploading, how do you check file size?
+
+A:
+
+import fs from 'fs';
+
+const stats = fs.statSync(filePath);
+expect(stats.size).toBeGreaterThan(0);
+
+
+------------------------------------------------------------------------
+11.You want smoke tests to run first with minimal retries, and full regression to run later with retries and videos. How would you split this using Playwright config?
+
+
+projects: [
+{
+  name: 'Smoke',
+  testMatch: /.*smoke.spec.ts/,
+  retries: 0,
+},
+{
+  name: 'Regression',
+  testIgnore: /.*smoke.spec.ts/,
+  retries: 2,
+  use: { video: 'on', trace: 'retain-on-failure' },
+},
+]
+Logical Separation via testMatch and testIgnore
+testMatch in Smoke: This ensures the Smoke project only looks for files ending in .smoke.spec.ts. It creates a focused, high-speed execution gate.
+testIgnore in Regression: In a full regression, you often want to run everything. However, if your Smoke tests are already running in a different CI job, you might use testIgnore to prevent redundancy,
+
+npx playwright test --project=Smoke: Runs only the fast, zero-retry tests.
+npx playwright test --project=Regression: Runs the heavy, resilient suite.
