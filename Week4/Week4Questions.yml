@@ -1,0 +1,53 @@
+Week4 -
+------
+
+1. What is the significance of optional parameter in typescript?
+
+2.If multiple tests depend on the same test data, how would you avoid data conflicts in parallel execution using specific workers?
+
+3.There are 2 functions in playwright to enter a value in textbox, one is pressSequentially(type is deprecated) and another one is fill. When to use what?
+
+
+4. Window Handling (Popups & Tabs)
+
+The Question:
+"You click a button that opens a third-party payment gateway in a new tab. How do you capture that tab, and why is using Promise.all essential here instead of just awaiting the click first?"
+
+5. Dialog Handling Timing
+
+Q:
+Will this code correctly handle dialogs?
+
+await page.getByRole('button').click();
+
+page.on('dialog', async (dialog) => {
+  console.log(dialog.message());
+  await dialog.accept('My Input Text');
+});
+
+6. Verify File Download and Check Size
+
+Q:
+A report is downloaded. How do you verify the download succeeded and confirm the file size?
+
+7. Hidden File Upload Input
+
+Q:
+How do you upload a file if the <input type="file"> is hidden via CSS?
+
+8. Retry Logic for Downloads
+
+Q:
+Sometimes downloads fail due to load — how do you implement retry logic without hiding real errors?
+
+9. Assert File Type Before Upload
+
+Q:
+How do you validate the file type before uploading?
+
+10. Assert File Size Before Upload
+
+Q:
+Before uploading, how do you check file size?
+
+11.You want smoke tests to run first with minimal retries, and full regression to run later with retries and videos. How would you split this using Playwright config?
